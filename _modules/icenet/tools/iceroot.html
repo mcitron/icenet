@@ -798,21 +798,29 @@
 <a class="viewcode-back" href="../../../modules/icenet.html#icenet.tools.iceroot.open_root_file">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">open_root_file</span><span class="p">(</span><span class="n">filepath</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Open a ROOT file, handling both local paths and remote URLs (davs://, etc.).</span>
+<span class="sd">    Open a ROOT file, handling local paths and remote URLs.</span>
 
-<span class="sd">    For remote URLs, the file is read via gfal2 into a BytesIO buffer.</span>
-<span class="sd">    For local paths, the path string is returned as-is for uproot to open.</span>
+<span class="sd">    For root:// (XRootD) URLs, the path is returned as-is since uproot</span>
+<span class="sd">    supports XRootD natively (requires the xrootd Python package).</span>
+<span class="sd">    For other remote URLs (e.g. davs://), the file is read via gfal2</span>
+<span class="sd">    into a BytesIO buffer.</span>
+<span class="sd">    For local paths, the path string is returned as-is.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        filepath: Local path or remote URL (possibly with &#39;:treename&#39; appended)</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        A path string (local) or BytesIO object (remote) suitable for uproot.open()</span>
+<span class="sd">        A path string (local/xrootd) or BytesIO object (other remote) suitable for uproot.open()</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">io</span><span class="o">.</span><span class="n">_is_remote_url</span><span class="p">(</span><span class="n">filepath</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">filepath</span>
 
-    <span class="c1"># For remote URLs, the tree part is after the last &#39;:&#39;</span>
+    <span class="c1"># Protocols that uproot supports natively — pass through as-is</span>
+    <span class="n">UPROOT_NATIVE_SCHEMES</span> <span class="o">=</span> <span class="p">(</span><span class="s1">&#39;root://&#39;</span><span class="p">,</span> <span class="s1">&#39;http://&#39;</span><span class="p">,</span> <span class="s1">&#39;https://&#39;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">filepath</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">UPROOT_NATIVE_SCHEMES</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">filepath</span>
+
+    <span class="c1"># For other remote URLs, the tree part is after the last &#39;:&#39;</span>
     <span class="c1"># that is NOT part of the :// scheme</span>
     <span class="n">scheme_end</span> <span class="o">=</span> <span class="n">filepath</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">&#39;://&#39;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">3</span>
     <span class="n">rest</span> <span class="o">=</span> <span class="n">filepath</span><span class="p">[</span><span class="n">scheme_end</span><span class="p">:]</span>

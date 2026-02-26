@@ -3653,15 +3653,18 @@ split_start_end(range(5,25), 3) returns [[5, 12], [12, 19], [19, 25]]</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="icenet.tools.iceroot.open_root_file">
 <span class="sig-name descname"><span class="pre">open_root_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filepath</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/icenet/tools/iceroot.html#open_root_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#icenet.tools.iceroot.open_root_file" title="Link to this definition">¶</a></dt>
-<dd><p>Open a ROOT file, handling both local paths and remote URLs (davs://, etc.).</p>
-<p>For remote URLs, the file is read via gfal2 into a BytesIO buffer.
-For local paths, the path string is returned as-is for uproot to open.</p>
+<dd><p>Open a ROOT file, handling local paths and remote URLs.</p>
+<p>For root:// (XRootD) URLs, the path is returned as-is since uproot
+supports XRootD natively (requires the xrootd Python package).
+For other remote URLs (e.g. davs://), the file is read via gfal2
+into a BytesIO buffer.
+For local paths, the path string is returned as-is.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>filepath</strong> – Local path or remote URL (possibly with ‘:treename’ appended)</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A path string (local) or BytesIO object (remote) suitable for uproot.open()</p>
+<dd class="field-even"><p>A path string (local/xrootd) or BytesIO object (other remote) suitable for uproot.open()</p>
 </dd>
 </dl>
 </dd></dl>
@@ -4135,7 +4138,7 @@ and values the memory used by the GPU.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>directory_url</strong> – Remote directory URL (e.g. davs://host/path/to/dir)</p></li>
+<li><p><strong>directory_url</strong> – Remote directory URL (e.g. root://xrootd.grid.hep.ph.ic.ac.uk/path/to/dir)</p></li>
 <li><p><strong>pattern</strong> – Filename glob pattern to match (e.g. ‘output_*.root’)</p></li>
 </ul>
 </dd>
