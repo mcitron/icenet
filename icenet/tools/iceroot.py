@@ -11,6 +11,7 @@ import multiprocessing
 import os
 import copy
 import gc
+import io as _io
 
 from tqdm import tqdm
 from termcolor import colored, cprint
@@ -240,6 +241,65 @@ def events_to_jagged_numpy(events, ids, entry_start=0, entry_stop=None, maxevent
     return X, ids
 
 
+def open_root_file(filepath):
+    """
+    Open a ROOT file, handling both local paths and remote URLs (davs://, etc.).
+
+    For remote URLs, the file is read via gfal2 into a BytesIO buffer.
+    For local paths, the path string is returned as-is for uproot to open.
+
+    Args:
+        filepath: Local path or remote URL (possibly with ':treename' appended)
+
+    Returns:
+        A path string (local) or BytesIO object (remote) suitable for uproot.open()
+    """
+    # Handle uproot's file:tree syntax — split off :tree if present
+    tree_suffix = ''
+    if not io._is_remote_url(filepath):
+        return filepath
+
+    # For remote URLs, the tree part is after the last ':'
+    # that is NOT part of the :// scheme
+    scheme_end = filepath.index('://') + 3
+    rest = filepath[scheme_end:]
+    colon_pos = rest.rfind(':')
+    if colon_pos != -1:
+        url_part    = filepath[:scheme_end + colon_pos]
+        tree_suffix = filepath[scheme_end + colon_pos:]  # e.g. ':Events'
+    else:
+        url_part    = filepath
+        tree_suffix = ''
+
+    try:
+        import gfal2
+    except ImportError:
+        raise ImportError(
+            "gfal2 Python bindings are required for remote file access. "
+            "Install with: conda install -c conda-forge python-gfal2"
+        )
+
+    cprint(__name__ + f'.open_root_file: Reading remote file via gfal2: {url_part}', 'yellow')
+
+    ctx = gfal2.creat_context()
+    f   = ctx.open(url_part, 'r')
+
+    # Get file size
+    stat = ctx.stat(url_part)
+    size = stat.st_size
+
+    data = f.read(size)
+    f.close()
+
+    buf = _io.BytesIO(data)
+    # uproot can open BytesIO but we need to return the tree suffix info separately
+    # We return a dict-like approach: actually return the buffer and let caller append tree
+    if tree_suffix:
+        # uproot accepts {file_like_object: treename} syntax
+        return {buf: tree_suffix.lstrip(':')}
+    return buf
+
+
 def load_tree(rootfile, tree, entry_start=0, entry_stop=None, maxevents=None, ids=None, library='np'):
     """
     Load ROOT files
@@ -267,17 +327,17 @@ def load_tree(rootfile, tree, entry_start=0, entry_stop=None, maxevents=None, id
     
     # ----------------------------------------------------------
     ### Select variables
-    with uproot.open(files[0]) as events:
+    with uproot.open(open_root_file(files[0])) as events:
         all_ids = events.keys()
-    
+
     load_ids = aux.process_regexp_ids(ids=ids, all_ids=all_ids)
 
     print(__name__ + f'.load_tree: Loading variables ({len(load_ids)}): \n{load_ids} \n')
     print(__name__ + f'.load_tree: Reading {len(files)} root files ...')
-    
+
     if   library == 'np':
         for i in tqdm(range(len(files))):
-            with uproot.open(files[i]) as events:
+            with uproot.open(open_root_file(files[i])) as events:
                 
                 param  = {'events': events, 'ids': load_ids,
                           'entry_start': entry_start, 'entry_stop': entry_stop, 'maxevents': maxevents, 'label': files[i]}
@@ -309,8 +369,8 @@ def load_tree(rootfile, tree, entry_start=0, entry_stop=None, maxevents=None, id
 
             # Get the number of events
             num_events = get_num_events(rootfile=files[0])
-            
-            with uproot.open(files[0]) as events:
+
+            with uproot.open(open_root_file(files[0])) as events:
                 
                 X = events.arrays(load_ids, entry_start=entry_start, entry_stop=entry_stop, library='ak', how='zip')
 
@@ -380,8 +440,8 @@ def read_file_ak(files, ids, entry_start, entry_stop, maxevents):
         #num_entries = get_num_events(rootfile=files[i])
         #print(__name__ + f'.read_file_ak: Found {num_entries} entries from the file: {files[i]}')
         
-        with uproot.open(files[i]) as events:
-            
+        with uproot.open(open_root_file(files[i])) as events:
+
             output = events.arrays(ids, entry_start=entry_start, entry_stop=entry_stop, library='ak', how='zip')
             
             # Concatenate with other file results
@@ -408,7 +468,7 @@ def get_num_events(rootfile, key_index=0):
     Returns:
         number of entries
     """
-    with uproot.open(rootfile) as events:
+    with uproot.open(open_root_file(rootfile)) as events:
         return len(events.arrays(events.keys()[key_index]))
 
 @ray.remote
